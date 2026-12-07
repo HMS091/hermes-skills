@@ -25,18 +25,26 @@ metadata:
 
 # Scrapling
 
-Web scraping toolkit, installed and **verified working** on this box (re-verified 2026-10-19 after the
-0.5 upgrade: selftest 6/6 PASS). Installed at `/opt/data/scrapling-venv/`, CLI wrapper at
+Web scraping toolkit, installed and **verified working** on this box (re-verified 2026-12-07 after the
+0.5.3 upgrade: selftest 6/6 PASS). Installed at `/opt/data/scrapling-venv/`, CLI wrapper at
 `/usr/local/bin/scrapling` (+ `scrapling-mcp`), browsers (Chromium 1243) at `/opt/data/scrapling-browsers`.
-Tool versions: scrapling 0.5, playwright/patchright 1.63.0, curl-cffi 0.16.3, mcp 2.3.0.
+Tool versions: scrapling 0.5.3, playwright/patchright 1.63.0, curl-cffi 0.16.3, mcp 2.3.0.
 Feature set: HTTP Fetcher (curl-cffi impersonation), StealthyFetcher (patchright + Cloudflare solving,
 **the only browser fetcher since 0.5**), Spider, adaptive selectors, CLI, MCP.
 
-Status: 0.5 is newest on PyPI. Breaking changes in 0.5: `DynamicFetcher` **removed** (use
+Status: 0.5.3 is newest on PyPI. Breaking changes in 0.5: `DynamicFetcher` **removed** (use
 `StealthyFetcher`; the helper's `dynamic` command is now an alias for it) and `Response.text` is gone
 (use `.body` / `.html_content` / `.get_all_text()`). Upgrade with
-`uv pip install --python /opt/data/scrapling-venv/bin/python --reinstall --no-deps scrapling==<ver>`
+`uv pip install --python /opt/data/scrapling-venv/bin/python --reinstall scrapling==<ver>`
 (the venv has no pip) and rebuild `/usr/local/bin` wrappers — `weekly-update.sh` does both plus a selftest.
+
+**Pitfall (bit us on 0.5.3):** new releases add runtime deps (`0.5.3` needs `playwright-blocker>=1.1.0`,
+which pulls `netaddr`). A `--no-deps` upgrade leaves the install half-broken: every fetcher dies with
+`ModuleNotFoundError: No module named 'playwright_blocker'` and the selftest reports 0 passed / 6 failed.
+Upgrade **without** `--no-deps`, or after the fact run
+`/opt/hermes/tools/uv-0.13.5-linux-x64/uv pip install --python /opt/data/scrapling-venv/bin/python "playwright-blocker>=1.1.0" --default-index https://mirrors.aliyun.com/pypi/simple/`,
+then re-run the selftest. uv lives at `/opt/hermes/tools/uv-<ver>-linux-x64/uv` (version dir changes on
+Hermes upgrades — `find /opt/hermes/tools -name uv -type f`).
 
 ## When to Use
 
