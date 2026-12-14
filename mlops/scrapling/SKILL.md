@@ -17,7 +17,7 @@ metadata:
   venv: /opt/data/scrapling-venv
   helper: /opt/data/scripts/scrapling_helper.py
   cli: /usr/local/bin/scrapling (wrapper; also /usr/local/bin/scrapling-mcp)
-  browsers: /opt/data/scrapling-browsers (chromium 1243 = Chrome for Testing 153.0.8010.12)
+  browsers: /opt/data/scrapling-browsers (chromium-1259 = playwright 1.66, chromium-1248 = patchright 1.64 — both required)
   reinstall_browsers: bash /opt/data/scripts/scrapling_install_browsers.sh
   selftest: bash /opt/data/scripts/scrapling_selftest.sh [--with-cloudflare]
   healthcheck: /opt/data/scripts/scrapling_healthcheck.sh (cron 「Scrapling 健康检查」每日 00:30 UTC, deliver=all; 健康时静默, 只报故障与新版本)
@@ -28,11 +28,12 @@ metadata:
 Web scraping toolkit, installed and **verified working** on this box (re-verified 2026-12-07 after the
 0.5.3 upgrade: selftest 6/6 PASS). Installed at `/opt/data/scrapling-venv/`, CLI wrapper at
 `/usr/local/bin/scrapling` (+ `scrapling-mcp`), browsers (Chromium 1243) at `/opt/data/scrapling-browsers`.
-Tool versions: scrapling 0.5.3, playwright/patchright 1.63.0, curl-cffi 0.16.3, mcp 2.3.0.
+Tool versions (2026-12-14, after 0.5.4 upgrade): scrapling 0.5.4, playwright 1.66.0 (chromium-1259),
+patchright 1.64.4 (chromium-1248), curl-cffi 0.17.1. Selftest 6/6 PASS.
 Feature set: HTTP Fetcher (curl-cffi impersonation), StealthyFetcher (patchright + Cloudflare solving,
 **the only browser fetcher since 0.5**), Spider, adaptive selectors, CLI, MCP.
 
-Status: 0.5.3 is newest on PyPI. Breaking changes in 0.5: `DynamicFetcher` **removed** (use
+Status: 0.5.4 is newest on PyPI. Breaking changes in 0.5: `DynamicFetcher` **removed** (use
 `StealthyFetcher`; the helper's `dynamic` command is now an alias for it) and `Response.text` is gone
 (use `.body` / `.html_content` / `.get_all_text()`). Upgrade with
 `uv pip install --python /opt/data/scrapling-venv/bin/python --reinstall scrapling==<ver>`
@@ -205,7 +206,6 @@ Symptom: `Executable doesn't exist at .../chromium-<rev>/chrome-linux64/chrome` 
 the CLI `fetch`/`stealthy-fetch`, **or** `BrowserType.launch_persistent_context: Page crashed`.
 
 Two independent traps on this box:
-
 1. **Wrong browsers dir.** A Hermes session exports `PLAYWRIGHT_BROWSERS_PATH=/opt/hermes/tools`
    (that is the Hermes browser tool's Chromium 1208). Scrapling's browsers live in
    `/opt/data/scrapling-browsers` (currently Chromium **1243**). The `/usr/local/bin/scrapling` wrapper
@@ -224,10 +224,23 @@ Repair or reinstall the browsers (handles any future revision):
 bash /opt/data/scripts/scrapling_install_browsers.sh
 ```
 
+**Revision divergence (bit us on 0.5.4):** scrapling's two browser paths use *different* playwright
+forks — playwright (CLI `extract fetch`) and patchright (StealthyFetcher). When their versions differ
+they pin different Chromium revisions (0.5.4: playwright 1.66 → chromium-1259, patchright 1.64 →
+chromium-1248). Installing only one leaves half the fetchers dead with
+`Executable doesn't exist at .../chromium-<other>/chrome-linux64/chrome`. The installer now runs
+**both** `-m playwright install chromium chromium-headless-shell` and `-m patchright install chromium`
+and then launches each to verify. `weekly-update.sh` re-runs it automatically when the selftest fails.
+
+**Never kill a browser install mid-download:** `playwright install` garbage-collects browser revisions
+before it finishes, so a Ctrl-C / SIGTERM after `pkill` leaves *zero* usable browsers (not even the old
+revision). Let it finish, or re-run the installer. Also `pkill -f "playwright install"` matches your own
+shell command line — kill by PID instead.
+
 The **Playwright CDN is blocked here** (cdn.playwright.dev / playwright.azureedge.net time out) — the
 script points `PLAYWRIGHT_DOWNLOAD_HOST` at `https://cdn.npmmirror.com/binaries/playwright`, which
-mirrors the same `builds/cft/<chrome version>/<platform>/...` paths (verified for Chromium 1223 =
-Chrome for Testing 148.0.7778.96 and Chromium 1243 = CFT 153.0.8010.12). huaweicloud mirrors
+mirrors the same `builds/cft/<chrome version>/<platform>/...` paths. Verified 2026-12-14: 191 MB in
+~60 s via npmmirror vs ~50 KB/s direct (30+ min). huaweicloud mirrors
 `builds/chromium/*` but serves HTML for `builds/cft/*`, so it is not a drop-in host.
 
 `playwright install` also garbage-collects browser revisions it no longer knows about — the old
@@ -311,7 +324,7 @@ Its 13 tools, for reference: `open_session`, `open_request_session`, `close_sess
 - CLI: `/usr/local/bin/scrapling` (wrapper: unsets proxies, pins browsers dir + TMPDIR; source of truth
   is `/opt/data/scripts/scrapling_cli_wrapper.sh`, reinstall with `install -m 0755 <src> /usr/local/bin/scrapling`)
 - MCP wrapper: `/usr/local/bin/scrapling-mcp`
-- Browsers: `/opt/data/scrapling-browsers/{chromium-1243,chromium_headless_shell-1243}`
+- Browsers: `/opt/data/scrapling-browsers/{chromium-1259,chromium_headless_shell-1259,chromium-1248,chromium_headless_shell-1248}`
 - Helper v2: `/opt/data/scripts/scrapling_helper.py` (v1 kept as `scrapling_helper.v1.py.bak`)
 - Browser installer: `/opt/data/scripts/scrapling_install_browsers.sh`
 - Self-test (6 checks, `--with-cloudflare` for the slow one): `bash /opt/data/scripts/scrapling_selftest.sh`
