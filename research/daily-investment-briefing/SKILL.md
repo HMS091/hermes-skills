@@ -293,6 +293,14 @@ new close as above rather than reporting the stale row.
 - **Yahoo chart API 本期两票全 403**（11/26 还可用）⇒ 休市日不需要重算收盘，直接沿用上期已核定值即可，别为核价反复试接口；要均线就复用上期数字并标注「上一交易日口径」。
 - 看板：raw JSON 写 `close/day_change/day_change_pct/close_source` 后状态卡显示「$149.30 当日 📉 -6.08 (-3.91%)」「$380.14 📉 -4.54 (-1.18%)」，新卡片 📉 与表一致（161 份、📉23/📈7、日期命中 6 处）。
 
+## 2026-12-20 跑（周日 07:3x = 美股周六休市，周末复盘 + 圣诞周前瞻）
+
+- **周末形状**：raw JSON 的 timestamp 为裸日期 `Dec 18, 2026`、`price 141.22 / change 3.45`，与上一期（12/19）表内收盘逐位相同 ⇒ 无新 session，按「周末复盘 + 下周日历」写并在口径说明点明「不构成新行情」。gold-api 值 `3657.75` 与 12/19 采集值一字不差 = 周末停盘重复快照。
+- **最省调用的均线/量能/估值源：`web_extract https://stockanalysis.com/stocks/<sym>/statistics/`**（NVDA、TSLA 各一次全给 close/盘后价/市值/前瞻PE/TTM PE/50DMA/200DMA/RSI/20日均量/空头头寸/分析师目标价）。本轮 Yahoo chart `range=1y` 对 NVDA 成功、对 TSLA 两次超时 ⇒ 一只拿 API、另一只直接走 statistics 页，别重试同一接口。
+- **周末稿的周涨跌一篇拿全：每经《一周国际财经》（`em_urls.py 一周国际财经`）**——标普/道指/纳指周涨跌 + 费半 + NVDA +10.73% / TSLA +12.65% / Anthropic +27.48% + 黄金现货周 -1.97% 现报 3,657.75 + 布伦特周 +6.19%；再配财联社《环球下周看点》（`forex.eastmoney.com`，`web_extract` 直取）= 圣诞周 4 个交易日、12/24 提前 3 小时收盘、12/25 休市、12/23 核心 PCE 预期 3.3%、圣诞行情窗口 12/24–1/5 与近三年缺席数据。
+- **黄金周评最佳单篇：每经《期货周评》（`em_urls.py 期货周评 贝森特`）**——DXY 106.65/10Y 4.906%/1月加息 80.4% + 贝森特批「粗暴加息」→ 磨底反弹；卖方目标（瑞银 2026 年底 4500→4250、2027 均价 4800→4600；高盛 4650；大摩 Q1 4850/Q2 5000）见中国商报《警报拉响！存储芯片遭重挫》。COMEX 并存两口径（中国商报 3,675.10/-1.59% vs 环球财经 2 月合约 3,672.32/-1.67%），并列不混算。
+- **12/15–12/18 连续 4 天只有 raw/preview 没有 `*_briefing.md`**（看板缺失那 4 天）⇒ 若用户问「为什么看板没有周中的」，是那几轮生成失败，不是文件被删。
+
 ## Pitfalls
 
 - **`data.get("data", {})` 在 API 返回 `{"data": null}` 时必崩**（2026-11-23）：`.get(k, default)` 只在**缺键**时给默认值，键存在但值为 None 时返回 None，后续 `.get` 就抛 `'NoneType' object has no attribute 'get'`。所有嵌套 JSON 取值统一写 `(obj.get(k) or {})`；`daily_briefing.py` 已加 `yahoo_quote()` 兜底（chart API 最后两根收盘），**脚本报错时先核价出简报、再修脚本，两件事都别等**。
